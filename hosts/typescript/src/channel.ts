@@ -123,7 +123,7 @@ const EAGAIN_WAIT = new Int32Array(new SharedArrayBuffer(4));
  * and a non-blocking pipe (for example stdout after `process.stdout` was touched) throws
  * `EAGAIN` once its buffer fills. Retry the remaining bytes after a brief wait so large
  * replies arrive whole without spinning the CPU. */
-export function writeAll(fd: number, frame: string): void {
+function writeAll(fd: number, frame: string): void {
   const bytes = Buffer.from(frame, "utf8");
   let offset = 0;
   let backoffMs = 1;

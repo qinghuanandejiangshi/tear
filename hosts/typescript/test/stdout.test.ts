@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { FrameReassembler } from "../src/system/protocol.ts";
 import { close, open, outcome, replies } from "./wire.ts";
 
 describe("serve on tear's channel", () => {
@@ -158,8 +159,14 @@ describe("serve on tear's channel", () => {
 
     expect(err).toBe("");
     expect(exitCode).toBe(0);
-    expect(out).toContain("app log\n");
-    expect(out.length).toBeGreaterThan(payloadLen);
-    expect(out).toContain("x".repeat(1024));
+    const [log, ...lines] = out.trimEnd().split("\n");
+    expect(log).toBe("app log");
+    // the act reply is over MAX_FRAME_BYTES, so it comes as chunk frames
+    const reassembler = new FrameReassembler();
+    const frames = lines.flatMap((line) => reassembler.pushLine(line) ?? []);
+    reassembler.finish();
+    const got = replies(frames.map((frame) => frame.trimEnd() + "\n"));
+    expect(got.map((r) => r.id)).toEqual([1, 2, 3]);
+    expect(outcome(got[1]!) === "x".repeat(payloadLen)).toBe(true); // toBe on the text would print 2 MB
   });
 });
